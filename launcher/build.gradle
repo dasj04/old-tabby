@@ -1,0 +1,24 @@
+plugins {
+    id "com.android.application"
+}
+
+def version = new Properties()
+rootProject.file("version.properties").withInputStream { version.load(it) }
+
+android {
+    namespace "io.github.oldtabby.launcher"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.github.oldtabby.launcher"
+        minSdk 21
+        targetSdk 34
+        versionCode version.versionCode as int
+        versionName version.versionName
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets.main.java.srcDirs += "../shared/src/main/java"
+}

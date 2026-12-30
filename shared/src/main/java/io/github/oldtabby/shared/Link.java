@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,10 @@ public final class Link {
     public static final byte COMMAND = 16;
 
     public static final byte PLAY_PAUSE = 1, NEXT = 2, PREVIOUS = 3;
+    /** Followed by the new position in milliseconds, as a long. */
+    public static final byte SEEK = 4;
+
+    private static final int CAN_SEEK = 1, MAY_BE_SILENT = 2;
 
     /** Anything larger is treated as a broken or hostile peer. */
     public static final int MAX_PAYLOAD = 512 * 1024;
@@ -40,6 +45,10 @@ public final class Link {
         public String title = "", artist = "", album = "", app = "";
         public boolean playing;
         public long position, duration;
+        /** The music app lets others move through the track. */
+        public boolean canSeek;
+        /** The phone still has to allow background use, or music resumed from here may make no sound. */
+        public boolean mayBeSilent;
     }
 
     public static void write(DataOutputStream out, byte type, byte[] payload) throws IOException {
@@ -69,6 +78,8 @@ public final class Link {
         out.writeUTF(clip(t.artist));
         out.writeUTF(clip(t.album));
         out.writeUTF(clip(t.app));
+        // Added in 1.1.0. Older tablets stop reading before this.
+        out.writeByte((t.canSeek ? CAN_SEEK : 0) | (t.mayBeSilent ? MAY_BE_SILENT : 0));
         return bytes.toByteArray();
     }
 
@@ -82,7 +93,19 @@ public final class Link {
         t.artist = in.readUTF();
         t.album = in.readUTF();
         t.app = in.readUTF();
+        int flags = in.available() > 0 ? in.readByte() : 0; // 1.0.0 phones do not send these
+        t.canSeek = (flags & CAN_SEEK) != 0;
+        t.mayBeSilent = (flags & MAY_BE_SILENT) != 0;
         return t;
+    }
+
+    public static byte[] seek(long position) {
+        return ByteBuffer.allocate(9).put(SEEK).putLong(position).array();
+    }
+
+    /** The position in a SEEK command, or -1 when the payload is something else. */
+    public static long seekPosition(byte[] payload) {
+        return payload.length == 9 && payload[0] == SEEK ? Math.max(0, ByteBuffer.wrap(payload, 1, 8).getLong()) : -1;
     }
 
     private static String clip(String s) {

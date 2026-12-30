@@ -269,6 +269,7 @@ final class Workspace extends ViewGroup {
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
+            home.dock.conceal();
             begin(e);
             return paging;
         }
@@ -369,11 +370,14 @@ final class Workspace extends ViewGroup {
         drag.setTranslationX(px + left());
         drag.setTranslationY(py + top());
         if (drag instanceof WidgetHost) ((WidgetHost) drag).glass.invalidateSelf();
-        boolean overDock = it.isApp() && x < 0;
+        float wx = x + left(), wy = y + top();
+        if (it.isApp()) home.dock.approach(wx, wy);
+        boolean overDock = it.isApp() && home.dock.covers(wx, wy);
         home.dock.highlight(overDock);
         landing = overDock ? null : p.nearest(px / p.cellW(), py / p.cellH(), it.w, it.h, it);
         p.setGhost(landing);
-        int side = overDock ? 0 : x < Ui.dp(26) ? -1 : x > getWidth() - Ui.dp(30) ? 1 : 0;
+        int side = overDock ? 0 : x < home.dock.overlap(Dock.LEFT) + Ui.dp(26) ? -1
+                : x > getWidth() - home.dock.overlap(Dock.RIGHT) - Ui.dp(30) ? 1 : 0;
         if (side != hover) {
             hover = side;
             removeCallbacks(flip);

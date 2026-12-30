@@ -68,6 +68,25 @@ and choose **Set as home screen**.
    right, choose **Allow restricted settings** and try again.
 4. Play something on the phone, then tap the music widget and choose the phone again.
 
+## Music resumes but there is no sound
+
+The track moves on, but the phone stays silent until you open the music app. Newer Android versions do
+this to music that a background app starts.
+
+1. Update Old Tabby Link on the phone to 1.1.0 or newer.
+2. On the tablet, check that the music widget is connected to the phone.
+3. Open Old Tabby Link on the phone and finish step 4, **Resume with sound**. Allow the tablet when Android
+   asks.
+4. Pause the music on the phone, wait a minute, then resume it from the tablet.
+
+Still silent? Allow background use for the music app as well: open its **App info**, then **Battery**, and
+choose **Unrestricted**.
+
+## Tapping the music progress bar does nothing
+
+The bar has a round handle when you can skip. If it has none, either the music app does not allow it, as
+with live radio, or Old Tabby Link on the phone is older than 1.1.0.
+
 ## Remove Old Tabby
 
 Uninstall it in Android's **Settings → Apps**, or run:

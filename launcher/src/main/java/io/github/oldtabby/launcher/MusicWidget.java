@@ -14,6 +14,8 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 
 import io.github.oldtabby.shared.Link;
 
@@ -28,6 +30,8 @@ final class MusicWidget extends WidgetView {
     private final Drawable disc;
     private Bitmap shown;
     private Link.Track track;
+    /** Where the finger is along the progress bar, 0 to 1, or -1 when it is not held. */
+    private float scrub = -1;
 
     MusicWidget(HomeActivity home, Item item) {
         super(home, item);
@@ -42,11 +46,18 @@ final class MusicWidget extends WidgetView {
         disc = home.getDrawable(R.drawable.ic_music).mutate();
     }
 
-    private void send(byte command) { home.music.command(command); }
+    private void send(byte command) {
+        if (command == Link.PLAY_PAUSE && track != null && !track.playing && track.mayBeSilent && !home.music.warned) {
+            home.music.warned = true; // once is a hint, every time would be nagging
+            home.toast("No sound? Finish step 4 in Old Tabby Link on your phone");
+        }
+        home.music.command(command);
+    }
 
     @Override void bind() {
         track = home.music.track();
         shown = home.music.art();
+        if (!canSeek()) scrub = -1;
         int v = track == null ? GONE : VISIBLE;
         if (play.getVisibility() != v) {
             prev.setVisibility(v);
@@ -131,11 +142,12 @@ final class MusicWidget extends WidgetView {
         title.setColor(ink);
         text.setColor(inkA(.8f));
         if (wide) {
-            float x = artBox.right + Ui.dpf(18), room = w - x - Ui.dpf(18);
+            float x = barX(), room = barW();
             title.setTextAlign(Paint.Align.LEFT);
             text.setTextAlign(Paint.Align.LEFT);
             title.setTextSize(Math.min(Ui.dpf(21), h * .12f));
             text.setTextSize(Math.min(Ui.dpf(16), h * .09f));
+            if (scrub >= 0) b = time(scrub * track.duration) + " of " + time(track.duration);
             if (track == null) {
                 float y = h / 2 - Ui.dpf(12);
                 c.drawText(clip(a, title, room), x, y, title);
@@ -145,9 +157,9 @@ final class MusicWidget extends WidgetView {
             float y = artBox.top + title.getTextSize() * 1.05f;
             c.drawText(clip(a, title, room), x, y, title);
             c.drawText(clip(b, text, room), x, y + text.getTextSize() * 1.5f, text);
-            float line = play.getTop() - Ui.dpf(13);
+            float line = barY();
             if (track.duration > 0) progress(c, x, line, room);
-            if (line - y - text.getTextSize() * 1.5f > Ui.dpf(28)) {
+            if (line - y > Ui.dpf(62)) {
                 text.setTextSize(Ui.dpf(13));
                 text.setColor(accent());
                 c.drawText(clip(small, text, room), x, y + Ui.dpf(48), text);
@@ -173,14 +185,55 @@ final class MusicWidget extends WidgetView {
         }
     }
 
+    private static String time(float ms) { return TimerState.format((long) ms, false); }
+
+    private boolean canSeek() { return track != null && track.canSeek && track.duration > 0; }
+
+    // The bar as drawn in the wide layout. Touch uses the same numbers.
+    private float barY() { return play.getTop() - Ui.dpf(13); }
+    private float barX() { return artBox.right + Ui.dpf(18); }
+    private float barW() { return getWidth() - barX() - Ui.dpf(18); }
+
+    private boolean onBar(float x, float y) {
+        return canSeek() && getWidth() > getHeight() * 1.35f && Math.abs(y - barY()) < Ui.dpf(20)
+                && x > barX() - Ui.dpf(12) && x < barX() + barW() + Ui.dpf(12);
+    }
+
+    /** Tap the bar to jump there, or hold and slide to choose the spot. */
+    @SuppressLint("ClickableViewAccessibility")
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN && onBar(e.getX(), e.getY())) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+        } else if (scrub < 0) {
+            return super.onTouchEvent(e);
+        }
+        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
+            scrub = Math.max(0, Math.min(1, (e.getX() - barX()) / barW()));
+        } else if (a == MotionEvent.ACTION_UP) {
+            home.music.seek((long) (scrub * track.duration));
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            scrub = -1;
+        } else if (a == MotionEvent.ACTION_CANCEL) {
+            scrub = -1;
+        }
+        invalidate();
+        return true;
+    }
+
     private void progress(Canvas c, float x, float y, float w) {
-        float t = Ui.dpf(4);
+        float t = Ui.dpf(scrub >= 0 ? 7 : 4);
         r.set(x, y - t / 2, x + w, y + t / 2);
         bar.setColor(inkA(.2f));
         c.drawRoundRect(r, t / 2, t / 2, bar);
-        r.right = x + Math.max(t, w * home.music.position() / track.duration);
+        float at = scrub >= 0 ? scrub : home.music.position() / (float) track.duration;
+        r.right = x + Math.max(t, w * at);
         bar.setColor(inkA(.92f));
         c.drawRoundRect(r, t / 2, t / 2, bar);
+        if (canSeek()) {
+            bar.setColor(ink);
+            c.drawCircle(x + w * at, y, Ui.dpf(scrub >= 0 ? 9 : 5.5f), bar);
+        }
     }
 
     private String[] message() {

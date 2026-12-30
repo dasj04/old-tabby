@@ -78,6 +78,7 @@ public final class SessionReader {
         PlaybackState s = controller.getPlaybackState();
         if (s != null) {
             t.playing = isPlaying(s);
+            t.canSeek = t.duration > 0 && (s.getActions() & PlaybackState.ACTION_SEEK_TO) != 0;
             t.position = Math.max(0, s.getPosition());
             if (t.playing && s.getLastPositionUpdateTime() > 0) {
                 t.position += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime())
@@ -99,6 +100,15 @@ public final class SessionReader {
             PlaybackState s = controller.getPlaybackState();
             if (s != null && isPlaying(s)) c.pause(); else c.play();
         }
+    }
+
+    public void seek(long position) {
+        if (controller != null) controller.getTransportControls().seekTo(position);
+    }
+
+    public boolean isPlaying() {
+        PlaybackState s = controller == null ? null : controller.getPlaybackState();
+        return s != null && isPlaying(s);
     }
 
     private static boolean isPlaying(PlaybackState s) {

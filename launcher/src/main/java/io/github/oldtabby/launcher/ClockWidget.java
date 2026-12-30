@@ -44,7 +44,7 @@ final class ClockWidget extends WidgetView {
             clock = Controls.two(h) + ":" + Controls.two(now.get(Calendar.MINUTE));
             suffix = "";
         } else {
-            clock = (h % 12 == 0 ? 12 : h % 12) + ":" + Controls.two(now.get(Calendar.MINUTE));
+            clock = Controls.two(h % 12 == 0 ? 12 : h % 12) + ":" + Controls.two(now.get(Calendar.MINUTE));
             suffix = new SimpleDateFormat("a", l).format(now.getTime()).toUpperCase(l);
         }
         date = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), l).format(now.getTime());

@@ -26,6 +26,8 @@ import java.util.List;
 @SuppressLint("MissingPermission") // every use is behind allowed()
 final class MusicHub implements PhoneLink.Events {
     static final int OFF = 10, NO_PHONE = 11, NO_PERMISSION = 12, NO_BLUETOOTH = 13;
+    /** How long to trust a seek before the music app confirms it. */
+    private static final long SETTLE = 1500;
 
     private final Context context;
     private final Runnable changed;
@@ -34,9 +36,10 @@ final class MusicHub implements PhoneLink.Events {
     private PhoneLink link;
     private Link.Track remote;
     private Bitmap remoteArt;
-    private long remoteAt;
+    private long remoteAt, sought, soughtAt;
     private int state = PhoneLink.WAITING;
     private boolean running;
+    boolean warned;
 
     MusicHub(Context c, Runnable changed) {
         context = c;
@@ -143,6 +146,11 @@ final class MusicHub implements PhoneLink.Events {
     Bitmap art() { return remote != null ? remoteArt : local.art(); }
 
     long position() {
+        long since = SystemClock.elapsedRealtime() - soughtAt;
+        if (soughtAt > 0 && since < SETTLE) {
+            Link.Track t = track();
+            return t == null ? 0 : Math.min(t.duration, sought + (t.playing ? since : 0));
+        }
         if (remote == null) {
             Link.Track t = local.track();
             return t == null ? 0 : t.position;
@@ -151,7 +159,21 @@ final class MusicHub implements PhoneLink.Events {
         return remote.duration > 0 ? Math.min(p, remote.duration) : p;
     }
 
+    /** Moves to a point in the track. The bar goes there at once; the music app follows a moment later. */
+    void seek(long position) {
+        sought = position;
+        soughtAt = SystemClock.elapsedRealtime();
+        if (remote != null && link != null) {
+            link.send(Link.seek(position));
+            remote.position = position;
+            remoteAt = soughtAt;
+        } else {
+            local.seek(position);
+        }
+    }
+
     void command(byte c) {
+        soughtAt = 0;
         if (remote != null && link != null) link.send(c); else local.command(c);
     }
 }

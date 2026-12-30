@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothServerSocket;
 import android.bluetooth.BluetoothSocket;
+import android.companion.CompanionDeviceManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -52,6 +53,33 @@ public final class LinkService extends NotificationListenerService {
     static boolean allowed(Context c) {
         return Build.VERSION.SDK_INT < 31
                 || c.checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Whether music resumed from the tablet will be heard.
+     *
+     * Since Android 12, a music app that has been paused for a while may only return to the foreground on
+     * another app's play command if that other app is trusted to do so itself. Without that the track
+     * runs on, but Android can leave it silent until someone opens the music app. Registering the
+     * tablet as this app's companion device is Android's own way to grant the trust.
+     */
+    static boolean trusted(Context c) {
+        if (Build.VERSION.SDK_INT < 31 || !c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)) return true;
+        return !c.getSystemService(CompanionDeviceManager.class).getAssociations().isEmpty();
+    }
+
+    /** The tablet that connected last, or an empty string. */
+    static String tablet(Context c) { return c.getSharedPreferences("link", MODE_PRIVATE).getString("tablet", ""); }
+
+    /**
+     * Passes on a button press. Android 17 goes further and mutes music that starts without a sign of
+     * someone being there, so there a resume goes through {@link ResumeActivity}.
+     */
+    private void obey(byte command) {
+        if (!connected) return;
+        Runnable go = () -> { if (connected) reader.command(command); };
+        if (Build.VERSION.SDK_INT >= 37 && !reader.isPlaying() && trusted(this)) ResumeActivity.run(this, main, go);
+        else go.run();
     }
 
     static BluetoothAdapter adapter(Context c) {
@@ -131,13 +159,18 @@ public final class LinkService extends NotificationListenerService {
                 socket = s;
                 out = new DataOutputStream(s.getOutputStream());
                 client = s.getRemoteDevice().getName() == null ? "your tablet" : s.getRemoteDevice().getName();
+                getSharedPreferences("link", MODE_PRIVATE).edit().putString("tablet", s.getRemoteDevice().getAddress()).apply();
                 main.post(() -> { sentArt = null; push(); });
                 DataInputStream in = new DataInputStream(s.getInputStream());
                 while (!stopped) {
                     Link.Frame f = Link.read(in);
-                    if (f.type == Link.COMMAND && f.payload.length == 1) {
+                    if (f.type != Link.COMMAND) continue;
+                    long to = Link.seekPosition(f.payload);
+                    if (to >= 0) {
+                        main.post(() -> { if (connected) reader.seek(to); });
+                    } else if (f.payload.length == 1) {
                         byte command = f.payload[0];
-                        main.post(() -> { if (connected) reader.command(command); });
+                        main.post(() -> obey(command));
                     }
                 }
             } catch (IOException | RuntimeException gone) {
@@ -164,10 +197,11 @@ public final class LinkService extends NotificationListenerService {
     }
 
     /** Sends the current track, and its art only when the art has changed. Main thread. */
-    private void push() {
+    void push() {
         DataOutputStream o = out;
         if (o == null || reader == null) return;
         Link.Track t = reader.track();
+        if (t != null) t.mayBeSilent = !trusted(this);
         Bitmap art = reader.art();
         boolean newArt = art != sentArt;
         sentArt = art;

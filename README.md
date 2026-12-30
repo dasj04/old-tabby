@@ -31,6 +31,7 @@ tracking.
 |---|---|
 | ![Timer, stopwatch and countdown](docs/timers.png) | ![Editing a widget](docs/edit.png) |
 | ![Water log](docs/water.png) | ![All apps](docs/apps.png) |
+| ![The dock along the bottom](docs/dock.png) | |
 
 ## Features
 
@@ -45,7 +46,7 @@ tracking.
 | **Stopwatch** | Start, stop and laps. |
 | **To-do** | Add, tick off, edit and clear tasks. |
 | **Water** | Fills up as you drink. Set your daily goal and glass size. It starts again each day, keeps a log, and reminds you only when you are behind. |
-| **Music** | Album art, track, play/pause, next and previous for an Android phone paired over Bluetooth, or for music on the tablet itself. |
+| **Music** | Album art, track, play/pause, next, previous and a progress bar you can tap to skip, for an Android phone paired over Bluetooth, or for music on the tablet itself. |
 
 ### Make it yours
 
@@ -53,7 +54,7 @@ tracking.
 - Give each widget its own background colour, opacity and text colour, or use one look everywhere.
 - Six built-in wallpapers, or your own photo.
 - Up to six pages for widgets and apps.
-- A dock for up to six favourite apps.
+- A dock for up to six favourite apps, on the left, right or bottom. It can hide itself when not in use.
 - A searchable list of all your apps.
 - An option to auto-hide the notification bar.
 
@@ -67,6 +68,8 @@ tracking.
 | Swipe left or right | Change page |
 | Swipe up | See all apps |
 | Press and hold an app in the list | Add it to the home screen or dock |
+| Swipe in from the dock's edge, or tap its handle | Show the dock when auto-hide is on |
+| Tap or slide along the music progress bar | Skip to that point |
 
 ## What you need
 
@@ -155,9 +158,11 @@ A Mac needs no driver. If macOS refuses to open `adb`, see
 - **Weather:** tap **Set location** on the clock and choose your city.
 - **More widgets:** swipe up and tap **+**.
 - **Hide the notification bar:** swipe up, tap the gear and turn on **Auto-hide notification bar**.
+- **Move or hide the dock:** in the same settings, use **Dock position** and **Auto-hide dock**.
 - **Finished?** You can turn **USB debugging** off again.
 
-**To update,** download the new APK and repeat the install steps. Your widgets stay as they are.
+**To update,** download the new APK and repeat the install steps. Your widgets stay as they are. If you
+use Old Tabby Link, update it on the phone too.
 
 **To go back to your old home screen,** open Android's **Settings → Home** and choose it, or uninstall
 Old Tabby.
@@ -171,15 +176,17 @@ work with iPhones.
 1. Pair the phone and the tablet in their Bluetooth settings.
 2. On the phone, download [OldTabbyLink.apk](https://github.com/dasj04/old-tabby/releases/latest/download/OldTabbyLink.apk)
    and open it. Android asks you to allow installs from your browser. Allow it.
-3. Open **Old Tabby Link** and follow its three steps.
+3. Open **Old Tabby Link** and follow its first three steps.
 4. On the tablet, tap the music widget and choose your phone.
+5. On Android 12 or newer, go back to **Old Tabby Link** and finish step 4, **Resume with sound**. Without
+   it, music you resume from the tablet may play with no sound.
 
 Only track details and button presses travel over this link. The sound keeps playing wherever the phone
 plays it.
 
 ## Good to know
 
-Version 1.0.0 was tested on a virtual Android 5 tablet with the same screen size as the Lenovo, where it
+Version 1.1.0 was tested on a virtual Android 5 tablet with the same screen size as the Lenovo, where it
 used about 25 MB of memory. These still need checking on real devices:
 
 - how smoothly it runs on the tablet
@@ -209,6 +216,7 @@ Tried it? [Tell us how it went](https://github.com/dasj04/old-tabby/issues/new/c
 | Run at startup, exact alarms, notifications, vibrate | Timer and water reminders |
 | Request uninstall | The Uninstall item in the app menu. Android still asks you first. |
 | Notification access (optional) | Seeing what is playing |
+| Companion device (phone app, optional) | Resuming paused music with sound |
 
 </details>
 

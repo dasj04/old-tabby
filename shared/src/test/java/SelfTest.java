@@ -65,6 +65,16 @@ public final class SelfTest {
         r = Link.decode(Link.encode(t));
         check("very long and missing names are safe", r.title.length() == 300 && r.artist.isEmpty());
 
+        t.title = "x"; t.canSeek = true; t.mayBeSilent = false;
+        byte[] now = Link.encode(t);
+        r = Link.decode(now);
+        check("seek support survives the trip", r.canSeek && !r.mayBeSilent);
+        r = Link.decode(Arrays.copyOf(now, now.length - 1));
+        check("a 1.0.0 phone still works", r.title.equals("x") && r.duration == 200_000 && !r.canSeek && !r.mayBeSilent);
+        check("seek position survives the trip", Link.seekPosition(Link.seek(187_654)) == 187_654);
+        check("negative seek becomes the start", Link.seekPosition(Link.seek(-5)) == 0);
+        check("other commands are not seeks", Link.seekPosition(new byte[]{Link.NEXT}) == -1 && Link.seekPosition(new byte[]{Link.SEEK}) == -1);
+
         // ---- water: 2,000 ml between 8:00 and 22:00
         check("nothing expected before the day starts", (int) call("Water", "expected", 2000, 7 * 60, 8, 22) == 0);
         check("half expected halfway", (int) call("Water", "expected", 2000, 15 * 60, 8, 22) == 1000);

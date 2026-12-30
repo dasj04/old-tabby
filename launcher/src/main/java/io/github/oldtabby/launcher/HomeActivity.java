@@ -62,6 +62,7 @@ public final class HomeActivity extends Activity {
         overlays = new FrameLayout(this);
         root.addView(workspace);
         root.addView(dots);
+        root.addView(dock.edge);
         root.addView(dock);
         root.addView(dragLayer);
         root.addView(overlays);
@@ -113,21 +114,44 @@ public final class HomeActivity extends Activity {
     }
 
     private void layoutParts() {
-        int m = Ui.dp(6), dotsH = Ui.dp(14), dockW = Ui.dp(Apps.TILE + 4) + 2 * Ui.dp(Ui.PANEL_INSET + 8);
+        int m = Ui.dp(6), dotsH = Ui.dp(14), dockW = Ui.dp(Dock.THICKNESS), side = Dock.side();
         int l = insets.left + m, t = (hideBar() ? 0 : insets.top) + m, r = insets.right + m, b = insets.bottom;
-        FrameLayout.LayoutParams d = new FrameLayout.LayoutParams(dockW, -2, Gravity.START | Gravity.CENTER_VERTICAL);
-        d.setMargins(l, t, 0, b + m);
+        boolean low = side == Dock.BOTTOM;
+        int where = low ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+                : (side == Dock.LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL;
+        FrameLayout.LayoutParams d = new FrameLayout.LayoutParams(low ? -2 : dockW, low ? dockW : -2, where);
+        d.setMargins(l, t, r, low ? b : b + m);
         dock.setLayoutParams(d);
+        int reach = Ui.dp(Dock.Edge.REACH);
+        FrameLayout.LayoutParams e = new FrameLayout.LayoutParams(low ? -1 : reach, low ? reach : -1, where);
+        e.setMargins(insets.left, t, insets.right, b);
+        dock.edge.setLayoutParams(e);
+        // A dock that hides takes no room from the pages; it slides over them.
+        if (!Dock.autoHide()) {
+            if (side == Dock.LEFT) l += dockW + Ui.dp(2);
+            else if (side == Dock.RIGHT) r += dockW + Ui.dp(2);
+            else b += dockW;
+        } else if (low) {
+            b += Ui.dp(10); // the handle goes below the page dots, not over them
+        }
         FrameLayout.LayoutParams g = new FrameLayout.LayoutParams(-1, -1);
-        g.setMargins(l + dockW + Ui.dp(2), t, r, b + dotsH);
+        g.setMargins(l, t, r, b + dotsH);
         workspace.setLayoutParams(g);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, dotsH, Gravity.BOTTOM);
-        p.setMargins(l + dockW, 0, r, b);
+        p.setMargins(l, 0, r, b);
         dots.setLayoutParams(p);
         overlays.setPadding(0, 0, 0, 0);
         if (overlay instanceof Sheet || overlay instanceof Drawer) padOverlay(overlay);
         root.post(this::refreshGlass);
     }
+
+    private void dockChanged() {
+        dock.settle();
+        layoutParts();
+    }
+
+    /** True while a menu or panel is open. */
+    boolean busy() { return overlay != null; }
 
     private void padOverlay(View v) {
         v.setPadding(insets.left, hideBar() ? 0 : insets.top, insets.right, insets.bottom);
@@ -289,6 +313,14 @@ public final class HomeActivity extends Activity {
             applyBars();
             layoutParts();
         });
+        s.toggle("Auto-hide dock", "Swipe in from its edge or tap its handle", Dock.autoHide(), v -> {
+            Store.put("dock.autoHide", v);
+            dockChanged();
+        });
+        s.segmented("Dock position", new String[]{"Left", "Right", "Bottom"}, Dock.side(), v -> {
+            Store.put("dock.side", v);
+            dockChanged();
+        });
         s.row(R.drawable.ic_home, "Set as home screen", "Choose what the Home button opens", () -> open(new Intent(android.provider.Settings.ACTION_HOME_SETTINGS)));
         s.row(R.drawable.ic_plus, "Add a widget", null, this::widgetSheet);
         s.row(R.drawable.ic_image, "Wallpaper", null, this::wallpaperSheet);
@@ -413,7 +445,7 @@ public final class HomeActivity extends Activity {
     }
 
     @Override protected void onStart() { super.onStart(); music.start(); }
-    @Override protected void onStop() { music.stop(); super.onStop(); }
+    @Override protected void onStop() { music.stop(); dock.conceal(); super.onStop(); }
     @Override protected void onResume() { super.onResume(); resumed = true; dataChanged(); }
     @Override protected void onPause() { resumed = false; Bg.MAIN.removeCallbacks(beat); super.onPause(); }
 

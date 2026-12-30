@@ -91,11 +91,11 @@ final class PhoneLink extends Thread {
         return BitmapFactory.decodeByteArray(data, 0, data.length);
     }
 
-    void send(byte command) {
+    void send(byte... command) {
         DataOutputStream o = out;
         if (o == null) return;
         Bg.run(() -> {
-            try { Link.write(o, Link.COMMAND, new byte[]{command}); } catch (IOException e) { close(); }
+            try { Link.write(o, Link.COMMAND, command); } catch (IOException e) { close(); }
         });
     }
 

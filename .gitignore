@@ -1,0 +1,18 @@
+# Build output
+/out/
+build/
+.gradle/
+local.properties
+
+# Signing keys never go to GitHub
+/keystore/
+*.keystore
+*.jks
+
+# Editors and systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+node_modules/
+__pycache__/
